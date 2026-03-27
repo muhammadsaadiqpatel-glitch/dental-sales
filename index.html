@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DentAI — Sales Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg0:#0c0e12;--bg1:#111318;--bg2:#181b22;--bg3:#1f232d;--bg4:#252a36;
+  --bdr:rgba(255,255,255,0.07);--bdr2:rgba(255,255,255,0.13);
+  --teal:#00c4b4;--teal2:#00e5d4;--amber:#f59e0b;--amber2:#fbbf24;
+  --red:#ef4444;--green:#22c55e;--purple:#a78bfa;
+  --t1:#f0f2f7;--t2:#9ca3b0;--t3:#5c6478;
+}
+html,body{height:100%;background:var(--bg0);color:var(--t1);font-family:'DM Sans',sans-serif;overflow:hidden}
+.root{display:grid;grid-template-rows:50px 1fr;height:100vh}
+
+/* TOPBAR */
+.bar{background:var(--bg1);border-bottom:1px solid var(--bdr);display:flex;align-items:center;padding:0 16px;gap:12px}
+.logo{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--teal)}
+.logo span{color:var(--t3);font-size:12px;font-weight:700}
+.pill{font-size:8px;font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:2px 8px;border-radius:20px;border:1px solid var(--red);color:var(--red);display:flex;align-items:center;gap:4px}
+.pill::before{content:'';width:5px;height:5px;background:var(--red);border-radius:50%;animation:blink 1.2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.clk{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--t3)}
+
+/* MIC BUTTON */
+.mic-btn{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;border:1px solid var(--bdr2);background:var(--bg3);color:var(--t2);font-size:10px;font-family:'IBM Plex Mono',monospace;cursor:pointer;transition:all .2s}
+.mic-btn:hover{border-color:var(--teal);color:var(--teal)}
+.mic-btn.active{border-color:var(--green);color:var(--green);background:rgba(34,197,94,0.08)}
+.mic-btn.active::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;animation:blink 1s ease-in-out infinite}
+.mic-btn.listening{border-color:var(--red);color:var(--red);background:rgba(239,68,68,0.08)}
+.mic-btn.listening::before{content:'';width:6px;height:6px;background:var(--red);border-radius:50%;animation:blink 0.6s ease-in-out infinite}
+.mic-icon{font-size:13px}
+
+/* BODY LAYOUT */
+.body{display:grid;grid-template-columns:1fr 360px;overflow:hidden}
+.left{display:grid;grid-template-rows:1fr auto;overflow:hidden;border-right:1px solid var(--bdr)}
+.panel{display:flex;flex-direction:column;overflow:hidden}
+.ph{padding:9px 14px;border-bottom:1px solid var(--bdr);font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);display:flex;align-items:center;justify-content:space-between}
+.live-tag{font-size:9px;font-family:'IBM Plex Mono',monospace;color:var(--t3)}
+.live-tag.on{color:var(--green)}
+
+/* TRANSCRIPT */
+.ts{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:7px}
+.ts::-webkit-scrollbar{width:2px}.ts::-webkit-scrollbar-thumb{background:var(--bg4)}
+.msg{display:flex;gap:7px;animation:fu .25s ease}
+@keyframes fu{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.ml{font-family:'IBM Plex Mono',monospace;font-size:8px;font-weight:500;letter-spacing:.8px;text-transform:uppercase;min-width:36px;margin-top:2px;padding:2px 4px;border-radius:3px;text-align:center;flex-shrink:0}
+.mt{font-size:12px;line-height:1.6;flex:1;padding:7px 10px;border-radius:0 7px 7px 7px}
+.msg.patient .ml{color:var(--teal);background:rgba(0,196,180,0.1)}.msg.patient .mt{background:var(--bg2);border:1px solid var(--bdr)}
+.msg.rep .ml{color:var(--purple);background:rgba(167,139,250,0.1)}.msg.rep .mt{background:rgba(167,139,250,0.06);border:1px solid rgba(167,139,250,0.15)}
+.msg.sys .ml{color:var(--amber);background:rgba(245,158,11,0.1)}.msg.sys .mt{background:rgba(245,158,11,0.04);border:1px solid rgba(245,158,11,0.12);font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--amber2)}
+.typing{display:none;align-items:center;gap:6px;padding:6px 10px;background:var(--bg2);border:1px solid var(--bdr);border-radius:7px;width:fit-content;margin-left:45px}
+.typing.show{display:flex}
+.td{width:4px;height:4px;background:var(--teal);border-radius:50%;animation:bounce 1s ease infinite}
+.td:nth-child(2){animation-delay:.15s}.td:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-4px)}}
+
+/* LIVE TRANSCRIPT PREVIEW */
+.interim{padding:6px 14px;background:rgba(0,196,180,0.04);border-top:1px solid var(--bdr);min-height:32px;font-size:11px;color:var(--t3);font-style:italic;font-family:'DM Sans',sans-serif;display:none}
+.interim.show{display:block}
+
+/* BOTTOM INPUT */
+.bottom{border-top:1px solid var(--bdr)}
+.chips{padding:7px 12px;background:var(--bg1);border-bottom:1px solid var(--bdr)}
+.cl{font-size:9px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--t3);margin-bottom:5px}
+.cr{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:10px;font-family:'IBM Plex Mono',monospace;padding:3px 9px;border-radius:20px;border:1px solid var(--bdr2);background:var(--bg3);color:var(--t2);cursor:pointer;transition:all .15s}
+.chip:hover,.chip.on{border-color:var(--teal);color:var(--teal);background:rgba(0,196,180,0.08)}
+.ibar{padding:10px 12px;background:var(--bg1);display:flex;gap:6px}
+.ifield{flex:1;background:var(--bg3);border:1px solid var(--bdr2);border-radius:7px;padding:7px 11px;font-size:12px;color:var(--t1);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.ifield::placeholder{color:var(--t3)}.ifield:focus{border-color:var(--teal)}
+.btn{padding:7px 14px;border-radius:7px;border:none;font-family:'Syne',sans-serif;font-size:10px;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+.bp{background:var(--teal);color:#000}.bp:hover{background:var(--teal2)}.bp:disabled{opacity:.4;cursor:not-allowed}
+.bg{background:var(--bg3);color:var(--t2);border:1px solid var(--bdr2)}.bg:hover{background:var(--bg4);color:var(--t1)}
+
+/* RIGHT PANEL */
+.right{display:flex;flex-direction:column;overflow:hidden}
+.qbar{padding:11px 14px;border-bottom:1px solid var(--bdr);background:var(--bg1)}
+.qrow{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.qs{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;line-height:1}
+.qs.hi{color:var(--green)}.qs.mid{color:var(--amber)}.qs.lo{color:var(--red)}
+.qmeta{flex:1}.ql{font-size:9px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--t3)}.qd{font-size:11px;color:var(--t2);margin-top:1px}
+.qtr{height:3px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.qf{height:100%;border-radius:2px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+.fhi{background:var(--green)}.fmid{background:var(--amber)}.flo{background:var(--red)}
+.ms{display:flex;gap:10px;margin-top:5px}
+.ms span{font-size:9px;color:var(--t3);font-family:'IBM Plex Mono',monospace}
+.ms strong{color:var(--t1)}
+.sugg{flex:1;overflow-y:auto}.sugg::-webkit-scrollbar{width:2px}.sugg::-webkit-scrollbar-thumb{background:var(--bg4)}
+.sh2{padding:9px 12px;border-bottom:1px solid var(--bdr);background:var(--bg1);font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);display:flex;align-items:center;justify-content:space-between}
+.thinking{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--teal);display:none;align-items:center;gap:4px}
+.thinking.show{display:flex}
+.si{padding:10px;display:flex;flex-direction:column;gap:7px}
+.card{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;cursor:pointer;transition:all .2s}
+.card:hover{border-color:var(--teal);transform:translateX(-2px)}
+.card.used{opacity:.4;pointer-events:none}
+.ch2{padding:7px 10px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--bdr)}
+.ct{font-family:'IBM Plex Mono',monospace;font-size:8px;font-weight:500;letter-spacing:.8px;text-transform:uppercase;padding:2px 6px;border-radius:10px}
+.te{background:rgba(167,139,250,.15);color:var(--purple)}.tp{background:rgba(0,196,180,.12);color:var(--teal)}.tu{background:rgba(245,158,11,.12);color:var(--amber2)}
+.ctit{font-size:10px;font-weight:600;color:var(--t2);flex:1}
+.cpy{font-size:8px;color:var(--t3);background:var(--bg3);border:1px solid var(--bdr);padding:2px 6px;border-radius:4px;cursor:pointer;font-family:'IBM Plex Mono',monospace;transition:all .15s}
+.cpy:hover{color:var(--teal);border-color:var(--teal)}
+.cb2{padding:9px 10px;font-size:11.5px;line-height:1.6;color:var(--t1)}
+.ck2{font-size:9px;color:var(--teal);font-family:'IBM Plex Mono',monospace;margin-top:6px;padding-top:6px;border-top:1px solid var(--bdr)}
+.cf2{font-size:9px;color:var(--amber);font-family:'IBM Plex Mono',monospace;margin-top:3px}
+.empty{padding:24px 14px;text-align:center;font-size:11px;color:var(--t3);line-height:1.6}
+.np{border-top:1px solid var(--bdr);background:var(--bg1)}
+.nc{padding:7px 12px 10px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--t2);line-height:1.7;height:110px;overflow-y:auto}
+.nc::-webkit-scrollbar{width:2px}.nl{display:flex;gap:6px}
+
+/* CONFIG PANEL */
+.cfg{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center}
+.cfg.show{display:flex}
+.cfg-box{background:var(--bg2);border:1px solid var(--bdr2);border-radius:12px;padding:24px;width:420px;max-width:90vw}
+.cfg-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--t1);margin-bottom:4px}
+.cfg-sub{font-size:11px;color:var(--t3);margin-bottom:20px;line-height:1.5}
+.cfg-label{font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--t3);margin-bottom:6px;display:block}
+.cfg-input{width:100%;background:var(--bg3);border:1px solid var(--bdr2);border-radius:7px;padding:9px 12px;font-size:12px;color:var(--t1);font-family:'IBM Plex Mono',monospace;outline:none;margin-bottom:14px;transition:border-color .2s}
+.cfg-input:focus{border-color:var(--teal)}
+.cfg-row{display:flex;gap:8px;margin-top:4px}
+.cfg-hint{font-size:10px;color:var(--t3);margin-top:-10px;margin-bottom:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="root">
+<header class="bar">
+  <div class="logo">DentAI <span>/ Sales Intelligence</span></div>
+  <div class="pill">Live</div>
+  <div class="bar-right">
+    <button class="mic-btn" id="micbtn" onclick="toggleMic()">
+      <span class="mic-icon">🎤</span>
+      <span id="mic-label">Start Listening</span>
+    </button>
+    <div class="clk" id="clk">00:00</div>
+    <button class="btn bg" style="font-size:10px;padding:5px 10px" onclick="showCfg()">⚙ Config</button>
+  </div>
+</header>
+<div class="body">
+  <div class="left">
+    <div class="panel">
+      <div class="ph">
+        <span>Live Transcript / Objection Detection</span>
+        <span class="live-tag" id="live-tag">● Mic off</span>
+      </div>
+      <div class="ts" id="ts">
+        <div class="msg sys"><div class="ml">SYS</div><div class="mt">Session ready. Click <strong>Start Listening</strong> to activate the microphone, or use the quick objection chips below.</div></div>
+      </div>
+      <div class="typing" id="typing"><div class="td"></div><div class="td"></div><div class="td"></div><span style="font-size:10px;color:var(--t3);font-family:'IBM Plex Mono',monospace;margin-left:3px">AI analysing...</span></div>
+      <div class="interim" id="interim"></div>
+    </div>
+    <div class="bottom">
+      <div class="chips">
+        <div class="cl">Quick objections — click to simulate</div>
+        <div class="cr" id="cr"></div>
+      </div>
+      <div class="ibar">
+        <input class="ifield" id="inp" placeholder="Or type what the prospect says and press Enter..." autocomplete="off"/>
+        <button class="btn bp" id="sbtn" onclick="go()">Analyse</button>
+        <button class="btn bg" onclick="rst()">Reset</button>
+      </div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="qbar">
+      <div class="qrow">
+        <div class="qs mid" id="qs">—</div>
+        <div class="qmeta"><div class="ql">Conversion Probability</div><div class="qd" id="qd">Awaiting first interaction</div></div>
+      </div>
+      <div class="qtr"><div class="qf fmid" id="qf" style="width:0%"></div></div>
+      <div class="ms">
+        <span>Objections: <strong id="oc">0</strong></span>
+        <span>Handled: <strong id="hc">0</strong></span>
+        <span>Quality: <strong id="qt">—</strong></span>
+      </div>
+    </div>
+    <div class="sugg">
+      <div class="sh2">
+        <span>AI Response Suggestions</span>
+        <div class="thinking" id="thinking"><div class="td"></div><div class="td"></div><div class="td"></div><span style="margin-left:3px">Generating</span></div>
+      </div>
+      <div class="si" id="si"><div class="empty">Suggestions appear here instantly when a prospect raises an objection. Use the chips or mic to get started.</div></div>
+    </div>
+    <div class="np">
+      <div class="sh2">Auto Call Notes</div>
+      <div class="nc" id="nc"><span style="color:var(--t3)">Notes auto-generate as the call progresses...</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- CONFIG MODAL -->
+<div class="cfg" id="cfg">
+  <div class="cfg-box">
+    <div class="cfg-title">System Configuration</div>
+    <div class="cfg-sub">Enter your API keys to activate AI responses and live transcription. Keys are saved in your browser only.</div>
+    <label class="cfg-label">Deepgram API Key</label>
+    <input class="cfg-input" id="dg-key" placeholder="Your Deepgram API key..." type="password"/>
+    <div class="cfg-hint">Get your key at deepgram.com → Dashboard → API Keys → Create Key</div>
+    <label class="cfg-label">Anthropic API Key (optional — for AI responses)</label>
+    <input class="cfg-input" id="an-key" placeholder="sk-ant-... (leave blank to use built-in scripts)" type="password"/>
+    <div class="cfg-hint">Leave blank to use the built-in pre-written response library instead of live AI.</div>
+    <div class="cfg-row">
+      <button class="btn bp" onclick="saveCfg()" style="flex:1">Save & Close</button>
+      <button class="btn bg" onclick="hideCfg()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ──────────────────────────────────────────────
+let DG_KEY = localStorage.getItem('dg_key') || '';
+let AN_KEY = localStorage.getItem('an_key') || '';
+
+function showCfg() { document.getElementById('dg-key').value = DG_KEY; document.getElementById('an-key').value = AN_KEY; document.getElementById('cfg').classList.add('show'); }
+function hideCfg() { document.getElementById('cfg').classList.remove('show'); }
+function saveCfg() {
+  DG_KEY = document.getElementById('dg-key').value.trim();
+  AN_KEY = document.getElementById('an-key').value.trim();
+  localStorage.setItem('dg_key', DG_KEY);
+  localStorage.setItem('an_key', AN_KEY);
+  hideCfg();
+  addMsg('sys', 'Configuration saved. Click Start Listening to activate the microphone.');
+}
+
+// Auto-show config if no keys set
+if (!DG_KEY) setTimeout(showCfg, 800);
+
+// ─── BUILT-IN RESPONSE LIBRARY ────────────────────────────
+const LIB = {
+  price: {
+    keywords:['expensive','cost','afford','price','money','budget','pay','costly','much','£'],
+    type:'Price Concern', urgency:'High', score:55, tag:'Warm',
+    desc:'Price objection — payment plan needed',
+    note:'Prospect raised price concern — discuss payment plans',
+    responses:{
+      empathetic:{headline:'Validate the investment',script:"I completely understand — it's a significant investment and I'd never want you to feel pressured. What I can tell you is that most of our patients say it's the best money they ever spent. Can I walk you through our flexible payment plans? Many people spread it over 12 to 24 months, so it works out to less than a daily coffee.",key_point:'Reframe cost as daily manageable amount',follow_up:'What monthly figure would feel comfortable for you?'},
+      practical:{headline:'Break down the numbers',script:"Let me put it in perspective. A dental implant with us starts from £2,500 — spread over 24 months that's around £104 per month. Compare that to the ongoing costs of not treating it — repeat fillings, extractions, bone loss — and the implant actually saves you money long term. We also offer 0% finance on approved applications.",key_point:'Show cost of inaction vs cost of treatment',follow_up:'Would 0% finance over 24 months make this work for you?'},
+      urgency:{headline:'Limited availability nudge',script:"I hear you on the cost — and I want to help you make this work. We currently include the consultation and X-rays free of charge, saving you £150 right away. That offer ends at the end of this month. Shall I pencil you in while there's still a slot available?",key_point:'Anchor to current saving, create time pressure',follow_up:'Can I hold a consultation slot for you while we sort the finance?'}
+    }
+  },
+  think: {
+    keywords:['think','research','sure','later','month','week','consider','not ready','maybe','time','decide'],
+    type:'Decision Delay', urgency:'Medium', score:45, tag:'Warm',
+    desc:'Needs nurturing — not urgent yet',
+    note:'Prospect wants to delay — uncover specific hesitation',
+    responses:{
+      empathetic:{headline:'Honour the hesitation',script:"Of course — this is a big decision and I'd never want you to rush. Can I ask, is there a specific part you're unsure about? Sometimes it helps to just talk it through so you have all the information before you decide. There's absolutely no obligation.",key_point:'Uncover the real hidden objection',follow_up:'What would help you feel confident enough to move forward?'},
+      practical:{headline:'Lower the barrier',script:"That's completely fair. What I'd suggest is booking a free no-obligation consultation — you come in, meet the dentist, get a proper assessment, and then you'll have everything you need to make an informed decision. It costs you nothing and you're under no pressure whatsoever.",key_point:'Reduce commitment to just a free consultation',follow_up:'Would a free consultation this week or next week suit you better?'},
+      urgency:{headline:'Cost of waiting',script:"I totally respect that. One thing worth mentioning — dental issues rarely improve on their own. The longer we wait, the more complex and costly treatment can become. Our diary fills up fast too. Even if you just book a free consultation, you're not committing to anything.",key_point:'Waiting has a tangible cost — act now',follow_up:'If we kept a slot free for next week, would that give you enough time to think?'}
+    }
+  },
+  spouse: {
+    keywords:['husband','wife','partner','spouse','other half','discuss','family','together','both'],
+    type:'Third Party Approval', urgency:'Medium', score:50, tag:'Warm',
+    desc:'Needs partner buy-in',
+    note:'Third party approval required — offer joint consultation',
+    responses:{
+      empathetic:{headline:'Involve them together',script:"That makes complete sense — big decisions are always better made together. Why don't we arrange for both of you to come in for the free consultation? That way your partner can ask any questions they have, meet the team, and you can both make a decision with all the facts in front of you.",key_point:'Bring the decision maker into the room',follow_up:'Would your partner be able to join you for a free consultation this week?'},
+      practical:{headline:'Give them the tools',script:"Absolutely, I'd encourage that. I can send over our treatment guide and finance options by email so you can both review them together at home. Once you've had a look and have any questions, just give us a ring. Would that help?",key_point:'Provide collateral to influence the third party',follow_up:'What email can I send the information to so you both have it?'},
+      urgency:{headline:'Book the joint slot',script:"That's a great idea. We have slots specifically for couples to come in together for a joint consultation — no pressure, no commitment. I'd hate for you to miss our current offer while waiting. Can I pencil something in for you both for next week?",key_point:'Create scarcity around the joint consultation slot',follow_up:'Which evening or weekend slot would work for you both?'}
+    }
+  },
+  fear: {
+    keywords:['scared','terrified','anxious','nervous','afraid','phobia','hate','dread','fear','anxiety','bad experience','hate dentist'],
+    type:'Dental Anxiety', urgency:'High', score:60, tag:'Hot',
+    desc:'High emotion — needs reassurance',
+    note:'Dental anxiety identified — emphasise pain-free and sedation',
+    responses:{
+      empathetic:{headline:'Fully validate the fear',script:"I want you to know — you are not alone in feeling that way. So many of our patients felt exactly the same before they came to us, and it's one of the reasons we've invested so much in making the experience as calm and comfortable as possible. Dr [Name] is brilliant with nervous patients. There's no rushing, no judgement, and you're in control the whole time.",key_point:'Normalise the fear, position practice as the solution',follow_up:'What was it about your past experience that you found most difficult?'},
+      practical:{headline:'Pain-free technology',script:"The good news is that dentistry has changed massively in the last few years. We use the latest pain-free injection techniques, and for more nervous patients we offer conscious sedation — you're relaxed, aware, but completely comfortable throughout. Many patients are genuinely surprised by how easy it was.",key_point:'Concrete technology proof removes abstract fear',follow_up:'Have you heard of conscious sedation? Would you like me to explain how it works?'},
+      urgency:{headline:'Fear is costing them',script:"I hear you — and I want to be honest with you. Avoiding the dentist because of anxiety is so understandable, but it often means small issues become big ones. Our team is specifically trained for nervous patients and we'll go at your pace entirely. A free 20-minute chat with no treatment involved might help you feel more at ease.",key_point:'Avoidance compounds the problem — safe first step',follow_up:'Would a relaxed, no-treatment chat with the dentist help ease you in?'}
+    }
+  },
+  insurance: {
+    keywords:['insurance','nhs','cover','covered','private','policy','claim','fund'],
+    type:'Insurance / Finance Query', urgency:'Medium', score:50, tag:'Warm',
+    desc:'Finance clarity needed',
+    note:'Insurance query raised — clarify NHS vs private and payment options',
+    responses:{
+      empathetic:{headline:'Clarify with no pressure',script:"Great question — and it's one we get a lot. Unfortunately treatments like implants and Invisalign aren't covered by NHS, but many private health plans do cover a portion. We can help you check your policy. More importantly, we offer our own 0% finance plans which most patients find makes it very manageable.",key_point:'Redirect to in-house finance after managing expectations',follow_up:'Do you have a private dental plan? I can help you work out what it covers.'},
+      practical:{headline:'Break down the finance',script:"Most cosmetic and restorative treatments aren't covered by NHS or standard insurance, but our 0% finance means you can spread the cost over 12 or 24 months with no interest whatsoever. For an implant at £2,500, that's around £104 a month on the 24-month plan.",key_point:'Own the finance conversation, make numbers concrete',follow_up:'Would 0% finance over 12 or 24 months make this more accessible for you?'},
+      urgency:{headline:'Act before offer ends',script:"NHS won't cover this type of treatment, but we don't want cost to be the reason you don't get the smile you deserve. We have a promotion running right now — free consultation and X-rays included, saving you £150. Finance is available too. That offer's only running until end of month.",key_point:'Discount + urgency overcomes the insurance disappointment',follow_up:'Can I book your free consultation before the promotion ends?'}
+    }
+  },
+  quotes: {
+    keywords:['quote','quotes','elsewhere','other','another','compare','shop around','different','cheaper','alternatives'],
+    type:'Shopping Around', urgency:'Medium', score:40, tag:'Warm',
+    desc:'Comparing options — needs differentiation',
+    note:'Prospect shopping around — highlight unique value props',
+    responses:{
+      empathetic:{headline:'Encourage the comparison',script:"Absolutely, that's a really sensible approach and I'd encourage it. When you're comparing, the key things to look at are the implant brand being used, the dentist's experience, what aftercare is included, and the finance terms. We're very happy to be compared — we're confident in our quality and transparency.",key_point:'Position quality criteria where the practice wins',follow_up:'When you do compare, what matters most to you — price, experience, or aftercare?'},
+      practical:{headline:'What sets us apart',script:"Of course — shop around, absolutely. What I'd highlight about us is that we use only premium implant brands with a lifetime guarantee, our lead dentist has over 15 years of implant experience, and every patient gets a dedicated aftercare plan. We also price-match on like-for-like treatment.",key_point:'Pre-empt comparison with specific differentiators',follow_up:'Have you had any other consultations yet or are we your first port of call?'},
+      urgency:{headline:'Secure the slot now',script:"Completely fair — do compare. One thing I'd say is our diary fills up quickly and our current new patient offer ends soon. I'd suggest we book your free consultation now — you're under zero obligation — so we're in the mix as you compare.",key_point:'Secure micro-commitment before they talk to competitors',follow_up:"Can I book your free consultation today so we're in the mix as you compare?"}
+    }
+  },
+  pain: {
+    keywords:['hurt','pain','painful','sore','heal','recovery','needle','injection','drill','sore','ache'],
+    type:'Treatment Concern', urgency:'High', score:65, tag:'Hot',
+    desc:'Specific treatment fear — high intent',
+    note:'Pain concern raised — emphasise modern techniques and aftercare',
+    responses:{
+      empathetic:{headline:'Normalise and reassure',script:"That's one of the most common questions we get, and I love being able to put people's minds at ease. The procedure itself is done under local anaesthetic so you feel absolutely nothing during it. Afterwards, most patients are surprised — the soreness is usually much less than a tooth extraction, and it settles within a few days.",key_point:'Compare to familiar reference point, not the fear',follow_up:"Have you had a tooth out before? Most patients say an implant is easier than that."},
+      practical:{headline:'Walk through the process',script:"Let me walk you through exactly what happens. On the day, you'll be fully numbed before anything starts — you'll feel pressure but no pain. The implant itself takes about an hour. You go home the same day with full aftercare instructions and a direct number for our clinical team.",key_point:'Step-by-step transparency removes the unknown',follow_up:"Would it help to speak with a patient who's already had it done?"},
+      urgency:{headline:'Modern pain-free dentistry',script:"Dentistry has genuinely transformed. We use needle-free numbing techniques and computer-controlled anaesthesia — no sharp sting at all. Many patients listen to music during the procedure and feel nothing. Don't let fear of pain stop you from getting this sorted — you'd be amazed at how straightforward it is.",key_point:'Technology proof neutralises the fear narrative',follow_up:"Would you like to book a free consultation where the dentist can explain everything in person?"}
+    }
+  },
+  default: {
+    type:'General Enquiry', urgency:'Medium', score:50, tag:'Warm',
+    desc:'General interest — qualify further',
+    note:'General discussion — prospect engaging, qualify budget and timeline',
+    responses:{
+      empathetic:{headline:'Understand their situation',script:"Thank you for sharing that — I want to make sure we really understand what you're looking for so we can find the best option for you. Every patient's situation is different, and we pride ourselves on giving personalised advice rather than a one-size-fits-all approach.",key_point:'Position as advisors, not salespeople',follow_up:"Tell me a bit more about what's brought you to look at this now?"},
+      practical:{headline:'Gather more context',script:"That's really helpful to know. To point you in the right direction, can I ask — how long have you been thinking about treatment, and is there a particular outcome you're hoping for, whether that's confidence, functionality, or appearance?",key_point:'Qualify intent, timeline, and desired outcome',follow_up:"What's the main thing you're hoping treatment will change for you?"},
+      urgency:{headline:'Secure the next step',script:"Really appreciate you taking the time to chat today. The best thing I could suggest is a free no-obligation consultation — completely free, about 20 minutes, gives you a full picture of your options. We have slots available this week and next.",key_point:'Convert any conversation to a consultation booking',follow_up:"Would this week or next week work better for a free consultation?"}
+    }
+  }
+};
+
+// ─── STATE ───────────────────────────────────────────────
+let oc=0, hc=0, started=false, secs=0, notes=[], hist=[];
+let micActive=false, dgSocket=null, mediaRecorder=null, silenceTimer=null, interimBuffer='';
+
+const CHIPS=[
+  {l:'Too expensive', k:'price', ex:"It's quite expensive, I wasn't expecting it to cost that much — I'm not sure I can afford it."},
+  {l:'Need to think',  k:'think', ex:"I need to think about it and maybe do a bit more research before I make any decisions."},
+  {l:'Talk to spouse', k:'spouse', ex:"I'd need to talk to my husband first before committing to anything like this."},
+  {l:'Fear / anxiety', k:'fear', ex:"I'm honestly terrified of dental work. I've had really bad experiences before and I'm very anxious."},
+  {l:'Not ready yet',  k:'think', ex:"I'm just not ready to commit right now. Maybe in a few months."},
+  {l:'Insurance query',k:'insurance', ex:"Does my insurance cover any of this? I'm worried about out-of-pocket costs."},
+  {l:'Getting quotes', k:'quotes', ex:"I'm going to get a few quotes from other practices first before I decide."},
+  {l:'Will it hurt?',  k:'pain', ex:"Will it be painful? I've heard implants are quite sore and take a long time to heal."},
+];
+
+// ─── TIMER ───────────────────────────────────────────────
+setInterval(()=>{
+  if(started){secs++;const m=String(Math.floor(secs/60)).padStart(2,'0'),s=String(secs%60).padStart(2,'0');document.getElementById('clk').textContent=`${m}:${s}`}
+},1000);
+
+// ─── CHIPS ───────────────────────────────────────────────
+function initChips(){
+  const el=document.getElementById('cr');
+  CHIPS.forEach(o=>{
+    const c=document.createElement('div');c.className='chip';c.textContent=o.l;
+    c.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));c.classList.add('on');document.getElementById('inp').value=o.ex;go();};
+    el.appendChild(c);
+  });
+}
+
+// ─── MESSAGES ────────────────────────────────────────────
+function addMsg(role,text){
+  const el=document.getElementById('ts');
+  const labels={patient:'LEAD',rep:'REP',sys:'SYS'};
+  const time=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const d=document.createElement('div');d.className=`msg ${role}`;
+  d.innerHTML=`<div class="ml">${labels[role]||role}</div><div style="flex:1"><div style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--t3);margin-bottom:2px">${time}</div><div class="mt">${text}</div></div>`;
+  el.appendChild(d);el.scrollTop=el.scrollHeight;
+}
+
+// ─── SCORE ───────────────────────────────────────────────
+function setScore(data){
+  const se=document.getElementById('qs'),fe=document.getElementById('qf');
+  se.textContent=data.score+'%';
+  document.getElementById('qd').textContent=data.desc;
+  document.getElementById('qt').textContent=data.tag;
+  fe.style.width=data.score+'%';
+  const cls=data.score>=65?'hi':data.score>=40?'mid':'lo';
+  se.className='qs '+cls;fe.className='qf f'+cls;
+  document.getElementById('oc').textContent=oc;
+  document.getElementById('hc').textContent=hc;
+}
+
+// ─── CARDS ───────────────────────────────────────────────
+function renderCards(data){
+  const c=document.getElementById('si');c.innerHTML='';
+  const tones=[{k:'empathetic',cls:'te',lbl:'Empathetic'},{k:'practical',cls:'tp',lbl:'Practical'},{k:'urgency',cls:'tu',lbl:'Urgency'}];
+  tones.forEach(tone=>{
+    const r=data.responses[tone.k];if(!r)return;
+    const card=document.createElement('div');card.className='card';
+    const safe=r.script.replace(/'/g,"&#39;").replace(/"/g,'&quot;');
+    card.innerHTML=`<div class="ch2"><div class="ct ${tone.cls}">${tone.lbl}</div><div class="ctit">${r.headline}</div><button class="cpy" onclick="event.stopPropagation();doCopy(this,'${safe}')">Copy</button></div><div class="cb2">${r.script}<div class="ck2">KEY: ${r.key_point}</div><div class="cf2">ASK: ${r.follow_up}</div></div>`;
+    card.onclick=()=>{if(card.classList.contains('used'))return;card.classList.add('used');addMsg('rep',r.script);hc++;document.getElementById('hc').textContent=hc;};
+    c.appendChild(card);
+  });
+  const badge=document.createElement('div');
+  badge.style.cssText='padding:6px 10px;font-size:9px;font-family:"IBM Plex Mono",monospace;color:var(--t3);border-top:1px solid var(--bdr)';
+  badge.innerHTML=`<span style="color:var(--amber)">TYPE:</span> ${data.type} &nbsp;·&nbsp; <span style="color:var(--teal)">URGENCY:</span> ${data.urgency}`;
+  c.appendChild(badge);
+}
+
+function doCopy(btn,text){
+  const t=text.replace(/&#39;/g,"'").replace(/&quot;/g,'"');
+  navigator.clipboard.writeText(t).then(()=>{btn.textContent='Copied!';btn.style.color='var(--teal)';setTimeout(()=>{btn.textContent='Copy';btn.style.color='';},1500);}).catch(()=>{});
+}
+
+// ─── NOTES ───────────────────────────────────────────────
+function addNote(text){
+  const el=document.getElementById('nc');
+  if(notes.length===0)el.innerHTML='';
+  notes.push(text);
+  const line=document.createElement('div');line.className='nl';
+  const t=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  line.innerHTML=`<span style="color:var(--t3);min-width:34px">${t}</span> ${text}`;
+  el.appendChild(line);el.scrollTop=el.scrollHeight;
+}
+
+// ─── DETECT OBJECTION ─────────────────────────────────────
+function detect(text){
+  const t=text.toLowerCase();
+  for(const [key,data] of Object.entries(LIB)){
+    if(key==='default')continue;
+    if(data.keywords&&data.keywords.some(k=>t.includes(k)))return data;
+  }
+  return LIB.default;
+}
+
+// ─── ANALYSE ─────────────────────────────────────────────
+async function analyse(text){
+  if(!started)started=true;
+  addMsg('patient',text);
+  oc++;
+  document.getElementById('typing').classList.add('show');
+  document.getElementById('thinking').classList.add('show');
+
+  // Try AI if Anthropic key set
+  if(AN_KEY){
+    hist.push({role:'user',content:text});
+    const sys=`You are an elite dental sales coaching AI for a UK practice. Output ONLY valid JSON, no markdown:
+{"objection_type":"string","urgency_level":"Low|Medium|High","conversion_probability":0-100,"quality_tag":"Cold|Warm|Hot|Very Hot","quality_description":"6 words max","auto_note":"12 words max","responses":{"empathetic":{"headline":"3-5 words","script":"2-3 sentences for rep to say","key_point":"8 words","follow_up":"12 words"},"practical":{"headline":"","script":"","key_point":"","follow_up":""},"urgency":{"headline":"","script":"","key_point":"","follow_up":""}}}
+Treatments: implants £2,500-£4,000, Invisalign £2,500-£4,500. British-friendly, warm, professional tone.`;
+    try{
+      const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:sys,messages:hist})});
+      const d=await res.json();
+      const raw=d.content?.find(b=>b.type==='text')?.text||'{}';
+      const parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());
+      hist.push({role:'assistant',content:raw});
+      document.getElementById('typing').classList.remove('show');
+      document.getElementById('thinking').classList.remove('show');
+      setScore({score:parsed.conversion_probability||50,desc:parsed.quality_description||'',tag:parsed.quality_tag||'Warm'});
+      renderCards(parsed);
+      if(parsed.auto_note)addNote(parsed.auto_note);
+      return;
+    }catch(e){console.warn('AI fallback to library:',e);}
+  }
+
+  // Fallback: built-in library
+  setTimeout(()=>{
+    const data=detect(text);
+    document.getElementById('typing').classList.remove('show');
+    document.getElementById('thinking').classList.remove('show');
+    setScore(data);
+    renderCards(data);
+    if(data.note)addNote(data.note);
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  },350);
+}
+
+// ─── MANUAL SUBMIT ────────────────────────────────────────
+function go(){
+  const inp=document.getElementById('inp');
+  const text=inp.value.trim();if(!text)return;
+  inp.value='';
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+  analyse(text);
+}
+
+// ─── DEEPGRAM MIC ─────────────────────────────────────────
+async function toggleMic(){
+  if(micActive){ stopMic(); return; }
+  if(!DG_KEY){showCfg();addMsg('sys','Please enter your Deepgram API key in Config first.');return;}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    dgSocket=new WebSocket(`wss://api.deepgram.com/v1/listen?model=nova-2&language=en-GB&interim_results=true&smart_format=true&endpointing=800`,['token',DG_KEY]);
+    dgSocket.onopen=()=>{
+      micActive=true;
+      document.getElementById('micbtn').className='mic-btn listening';
+      document.getElementById('mic-label').textContent='Listening...';
+      document.getElementById('live-tag').textContent='● Live';
+      document.getElementById('live-tag').className='live-tag on';
+      addMsg('sys','Microphone active — listening for prospect speech. Speak naturally, AI will analyse automatically after each sentence.');
+      mediaRecorder=new MediaRecorder(stream,{mimeType:'audio/webm'});
+      mediaRecorder.ondataavailable=e=>{if(dgSocket.readyState===1&&e.data.size>0)dgSocket.send(e.data);};
+      mediaRecorder.start(250);
+    };
+    dgSocket.onmessage=e=>{
+      const d=JSON.parse(e.data);
+      const transcript=d.channel?.alternatives?.[0]?.transcript||'';
+      const isFinal=d.is_final;
+      if(!transcript)return;
+      const interim=document.getElementById('interim');
+      if(isFinal){
+        interimBuffer='';
+        interim.classList.remove('show');
+        interim.textContent='';
+        if(transcript.trim().length>8){ // Only process meaningful sentences
+          clearTimeout(silenceTimer);
+          analyse(transcript.trim());
+        }
+      } else {
+        interimBuffer=transcript;
+        interim.textContent='🎤 ' + transcript;
+        interim.classList.add('show');
+      }
+    };
+    dgSocket.onclose=()=>{ cleanupMic(); };
+    dgSocket.onerror=()=>{ addMsg('sys','Deepgram connection error. Check your API key and try again.'); cleanupMic(); };
+  }catch(err){
+    addMsg('sys',`Microphone error: ${err.message}`);
+  }
+}
+
+function stopMic(){
+  if(mediaRecorder&&mediaRecorder.state!=='inactive')mediaRecorder.stop();
+  if(dgSocket)dgSocket.close();
+  cleanupMic();
+}
+
+function cleanupMic(){
+  micActive=false;
+  mediaRecorder=null;dgSocket=null;
+  document.getElementById('micbtn').className='mic-btn';
+  document.getElementById('mic-label').textContent='Start Listening';
+  document.getElementById('live-tag').textContent='● Mic off';
+  document.getElementById('live-tag').className='live-tag';
+  document.getElementById('interim').classList.remove('show');
+  document.getElementById('interim').textContent='';
+}
+
+// ─── RESET ───────────────────────────────────────────────
+function rst(){
+  if(!confirm('Reset session?'))return;
+  stopMic();
+  document.getElementById('ts').innerHTML='<div class="msg sys"><div class="ml">SYS</div><div class="mt">New session started. Ready for next call.</div></div>';
+  document.getElementById('si').innerHTML='<div class="empty">Suggestions appear here when a prospect raises an objection.</div>';
+  document.getElementById('nc').innerHTML='<span style="color:var(--t3)">Notes auto-generate as the call progresses...</span>';
+  oc=0;hc=0;started=false;secs=0;notes=[];hist=[];
+  document.getElementById('clk').textContent='00:00';
+  document.getElementById('qs').textContent='—';
+  document.getElementById('qf').style.width='0%';
+  document.getElementById('qd').textContent='Awaiting first interaction';
+  document.getElementById('qt').textContent='—';
+  document.getElementById('oc').textContent='0';
+  document.getElementById('hc').textContent='0';
+}
+
+document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go();}});
+initChips();
+</script>
+</body>
+</html>
